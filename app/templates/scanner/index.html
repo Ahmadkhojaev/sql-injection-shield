@@ -114,7 +114,7 @@
             <div class="card-header d-flex justify-content-between align-items-center">
                 <span><i class="fas fa-flag-checkered"></i> Scan Natijalari</span>
                 <button class="btn btn-sm btn-primary" id="downloadReportBtn" style="display:none;">
-                    <i class="fas fa-file-pdf"></i> PDF Hisobot
+                    <i class="fas fa-file-pdf me-1"></i> PDF Hisobot
                 </button>
             </div>
             <div class="card-body">
@@ -303,6 +303,9 @@ function showResults() {
     if (vulns > 0) {
         document.getElementById('downloadReportBtn').style.display = 'inline-block';
     }
+
+    // Scan tugaganda doim PDF tugmasini ko'rsat
+    document.getElementById('downloadReportBtn').style.display = 'inline-block';
 
     // Tarixga qo'shish
     loadHistory();
