@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Zaif Login{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header text-center"><i class="fas fa-unlock text-danger"></i> Zaif Login (Himoyasiz)</div>
+            <div class="card-body">
+                <div class="alert alert-warning"><small><i class="fas fa-bug"></i> Bu forma SQL Injection ga ochiq!</small></div>
+                <form id="loginForm">
+                    <div class="mb-3"><label class="form-label">Username</label><input type="text" class="form-control bg-dark text-light" id="username" placeholder="Username..." autocomplete="off"></div>
+                    <div class="mb-3"><label class="form-label">Password</label><input type="text" class="form-control bg-dark text-light" id="password" placeholder="Password..." autocomplete="off"></div>
+                    <button type="submit" class="btn btn-danger w-100"><i class="fas fa-sign-in-alt"></i> Kirish (Zaif)</button>
+                </form>
+                <div id="result" class="mt-4" style="display:none;"><div class="terminal"><div id="result-content"></div></div></div>
+                <div class="mt-4">
+                    <h6 class="text-warning"><i class="fas fa-lightbulb"></i> Hujum Misollari:</h6>
+                    <div class="terminal">
+                        <p class="mb-1"><span class="info"># Authentication Bypass:</span></p>
+                        <p class="mb-1">Username: <code class="text-danger">' OR '1'='1' --</code></p>
+                        <p class="mb-1">Password: <code class="text-danger">anything</code></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+document.getElementById('loginForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const formData = new FormData();
+    formData.append('username', document.getElementById('username').value);
+    formData.append('password', document.getElementById('password').value);
+    try {
+        const response = await fetch('/vulnerable/login', { method: 'POST', body: formData });
+        const data = await response.json();
+        const resultDiv = document.getElementById('result');
+        const contentDiv = document.getElementById('result-content');
+        resultDiv.style.display = 'block';
+        let html = '';
+        if (data.status === 'success') html += `<p class="success"><i class="fas fa-check-circle"></i> ${data.message}</p>`;
+        else html += `<p class="danger"><i class="fas fa-times-circle"></i> ${data.message}</p>`;
+        html += `<p class="warning"><i class="fas fa-database"></i> Bajarilgan SQL:</p><code class="text-info">${data.query_executed}</code>`;
+        contentDiv.innerHTML = html;
+    } catch (error) { alert('Xatolik: ' + error.message); }
+});
+</script>
+{% endblock %}

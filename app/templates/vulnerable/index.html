@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Zaif Tizim{% endblock %}
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="alert alert-danger">
+            <h4><i class="fas fa-exclamation-triangle"></i> OGOHLANTIRISH: Bu zaif (himoyasiz) tizim!</h4>
+            <p class="mb-0">Bu sahifa ataylab SQL Injection hujumlariga ochiq qilib yaratilgan.</p>
+        </div>
+    </div>
+</div>
+<div class="row">
+    <div class="col-md-6 mb-4">
+        <div class="card">
+            <div class="card-header"><i class="fas fa-sign-in-alt"></i> Zaif Login</div>
+            <div class="card-body">
+                <p class="text-muted">SQL Injection orqali login ni chetlab o'tish mumkin.</p>
+                <a href="/vulnerable/login" class="btn btn-danger"><i class="fas fa-unlock"></i> Login (Zaif)</a>
+                <hr><small class="text-warning"><strong>Hujum misollari:</strong><br><code>' OR '1'='1' --</code><br><code>admin' --</code></small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 mb-4">
+        <div class="card">
+            <div class="card-header"><i class="fas fa-search"></i> Zaif Qidiruv</div>
+            <div class="card-body">
+                <p class="text-muted">UNION SELECT orqali boshqa jadvallardan ma'lumot olish mumkin.</p>
+                <a href="/vulnerable/search" class="btn btn-danger"><i class="fas fa-search"></i> Qidiruv (Zaif)</a>
+                <hr><small class="text-warning"><strong>Hujum misollari:</strong><br><code>' UNION SELECT * FROM users --</code></small>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

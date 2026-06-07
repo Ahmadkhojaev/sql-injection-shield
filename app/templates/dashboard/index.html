@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - SQL Injection Shield{% endblock %}
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12"><h2><i class="fas fa-chart-line"></i> Monitoring Dashboard</h2><p class="text-muted">Real-time hujumlarni kuzatish va statistika</p></div>
+</div>
+<div class="row mb-4">
+    <div class="col-md-3 mb-3"><div class="card stat-card"><div class="stat-number text-danger" id="total-attacks">0</div><div class="text-muted">Jami Hujumlar</div></div></div>
+    <div class="col-md-3 mb-3"><div class="card stat-card"><div class="stat-number text-success" id="blocked-attacks">0</div><div class="text-muted">Bloklangan</div></div></div>
+    <div class="col-md-3 mb-3"><div class="card stat-card"><div class="stat-number text-warning" id="blocked-ips">0</div><div class="text-muted">Bloklangan IP</div></div></div>
+    <div class="col-md-3 mb-3"><div class="card stat-card"><div class="stat-number text-info" id="protection-rate">0%</div><div class="text-muted">Himoya Darajasi</div></div></div>
+</div>
+<div class="row mb-4">
+    <div class="col-md-6 mb-3"><div class="card"><div class="card-header"><i class="fas fa-chart-bar"></i> Hujum Turlari</div><div class="card-body"><canvas id="attackTypesChart" height="250"></canvas></div></div></div>
+    <div class="col-md-6 mb-3"><div class="card"><div class="card-header"><i class="fas fa-chart-pie"></i> Xavf Darajasi</div><div class="card-body"><canvas id="severityChart" height="250"></canvas></div></div></div>
+</div>
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header"><i class="fas fa-list"></i> Oxirgi Hujumlar <button class="btn btn-sm btn-primary float-end" onclick="loadAttacks()"><i class="fas fa-refresh"></i></button></div>
+            <div class="card-body">
+                <div class="table-responsive"><table class="table table-dark table-hover"><thead><tr><th>Vaqt</th><th>IP</th><th>Hujum Turi</th><th>Payload</th><th>Daraja</th><th>Holat</th></tr></thead><tbody id="attacks-table"><tr><td colspan="6" class="text-center text-muted">Yuklanmoqda...</td></tr></tbody></table></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+async function loadStats() {
+    try {
+        const r = await fetch('/dashboard/api/stats'); const d = await r.json();
+        document.getElementById('total-attacks').textContent = d.total_attacks;
+        document.getElementById('blocked-attacks').textContent = d.blocked_attacks;
+        document.getElementById('blocked-ips').textContent = d.blocked_ips;
+        document.getElementById('protection-rate').textContent = d.protection_rate + '%';
+    } catch(e) {}
+}
+async function loadAttacks() {
+    try {
+        const r = await fetch('/dashboard/api/attacks'); const d = await r.json();
+        const tbody = document.getElementById('attacks-table');
+        if (!d.attacks.length) { tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">Hujumlar topilmadi</td></tr>'; return; }
+        tbody.innerHTML = d.attacks.map(a => `<tr><td><small>${new Date(a.timestamp).toLocaleString()}</small></td><td><code>${a.ip_address}</code></td><td>${a.attack_type}</td><td><code class="text-danger">${a.payload.substring(0,40)}</code></td><td><span class="badge badge-${a.severity}">${a.severity}</span></td><td>${a.blocked ? '<span class="badge bg-success">Bloklandi</span>' : '<span class="badge bg-danger">O\'tdi</span>'}</td></tr>`).join('');
+    } catch(e) {}
+}
+async function loadCharts() {
+    try {
+        const r1 = await fetch('/dashboard/api/attacks/by-type'); const d1 = await r1.json();
+        if (d1.data.length) new Chart(document.getElementById('attackTypesChart'), { type:'bar', data:{ labels:d1.data.map(x=>x.type), datasets:[{label:'Soni',data:d1.data.map(x=>x.count),backgroundColor:['#ff0055','#ff6600','#ffaa00','#00c853','#00d4ff','#6200ea']}] }, options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,grid:{color:'#1e2a5e'},ticks:{color:'#b0b0b0'}},x:{grid:{display:false},ticks:{color:'#b0b0b0',maxRotation:45}}}} });
+        const r2 = await fetch('/dashboard/api/attacks/by-severity'); const d2 = await r2.json();
+        if (d2.data.length) new Chart(document.getElementById('severityChart'), { type:'doughnut', data:{ labels:d2.data.map(x=>x.severity.toUpperCase()), datasets:[{data:d2.data.map(x=>x.count),backgroundColor:['#ff0055','#ff6600','#ffaa00','#00c853']}] }, options:{responsive:true,plugins:{legend:{position:'bottom',labels:{color:'#b0b0b0'}}}} });
+    } catch(e) {}
+}
+document.addEventListener('DOMContentLoaded', () => { loadStats(); loadAttacks(); loadCharts(); setInterval(()=>{loadStats();loadAttacks();}, 10000); });
+</script>
+{% endblock %}

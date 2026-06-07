@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Himoyalangan Qidiruv{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header text-center"><i class="fas fa-search text-success"></i> Himoyalangan Qidiruv</div>
+            <div class="card-body">
+                <div class="alert alert-success"><small><i class="fas fa-shield-halved"></i> WAF + ORM + Input Sanitization bilan himoyalangan!</small></div>
+                <form method="GET" action="/secure/search">
+                    <div class="input-group mb-3">
+                        <input type="text" class="form-control bg-dark text-light" name="q" value="{{ query }}" placeholder="Mahsulot qidiring..." autocomplete="off">
+                        <button type="submit" class="btn btn-success"><i class="fas fa-search"></i> Qidirish</button>
+                    </div>
+                </form>
+                {% if products %}
+                <div class="table-responsive"><table class="table table-dark table-hover"><thead><tr><th>ID</th><th>Nomi</th><th>Tavsif</th><th>Narxi</th><th>Kategoriya</th></tr></thead><tbody>{% for product in products %}<tr><td>{{ product.id }}</td><td>{{ product.name }}</td><td>{{ product.description }}</td><td>${{ product.price }}</td><td>{{ product.category }}</td></tr>{% endfor %}</tbody></table></div>
+                {% elif query %}<p class="text-muted text-center">Natija topilmadi.</p>{% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
