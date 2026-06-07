@@ -1,0 +1,352 @@
+{% extends "base.html" %}
+{% block title %}SQL Injection Scanner{% endblock %}
+{% block content %}
+<div class="row mb-4 animate-in">
+    <div class="col-12">
+        <h2 style="font-weight:700;"><i class="fas fa-crosshairs" style="color:var(--accent-cyan);"></i> SQL Injection Scanner</h2>
+        <p class="text-muted">Real sayt yoki serverni SQL Injection zaifliklariga tekshirish</p>
+    </div>
+</div>
+
+<!-- Scanner Form -->
+<div class="row mb-4">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header"><i class="fas fa-globe"></i> Target URL ni kiriting</div>
+            <div class="card-body">
+                <form id="scannerForm">
+                    <div class="mb-3">
+                        <label class="form-label">Target URL</label>
+                        <div class="input-group">
+                            <span class="input-group-text" style="background:var(--bg-secondary);border-color:var(--border-color);color:var(--accent-cyan);"><i class="fas fa-link"></i></span>
+                            <input type="url" class="form-control" id="targetUrl" placeholder="https://example.com/login" required>
+                        </div>
+                        <small class="text-muted mt-1 d-block">Masalan: http://127.0.0.1:5000/vulnerable/login</small>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Scan turi</label>
+                            <select class="form-select" id="scanType">
+                                <option value="quick">⚡ Tezkor scan (asosiy testlar)</option>
+                                <option value="full">🔍 To'liq scan (barcha turlar)</option>
+                                <option value="auth">🔐 Authentication bypass</option>
+                                <option value="union">📊 UNION-based test</option>
+                                <option value="blind">👁️ Blind injection test</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">HTTP Method</label>
+                            <select class="form-select" id="httpMethod">
+                                <option value="POST">POST (Form login)</option>
+                                <option value="GET">GET (URL parameters)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-3" id="paramsSection">
+                        <label class="form-label">Parametrlar <small class="text-muted">(har bir qator: param=value)</small></label>
+                        <textarea class="form-control" id="params" rows="3" placeholder="username=test&#10;password=test123"></textarea>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary" id="startScanBtn">
+                            <i class="fas fa-play"></i> Scanni Boshlash
+                        </button>
+                        <button type="button" class="btn btn-outline-cyan" id="stopScanBtn" style="display:none;">
+                            <i class="fas fa-stop"></i> To'xtatish
+                        </button>
+                        <button type="button" class="btn btn-warning" id="testLocalBtn">
+                            <i class="fas fa-flask"></i> Lokal Test
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header"><i class="fas fa-info-circle"></i> Qo'llanma</div>
+            <div class="card-body" style="font-size:0.85rem;">
+                <h6 class="text-warning mb-2">Foydalanish:</h6>
+                <ol class="ps-3 mb-3">
+                    <li class="mb-1">Target URL kiriting</li>
+                    <li class="mb-1">Scan turini tanlang</li>
+                    <li class="mb-1">Parametrlarni kiriting</li>
+                    <li class="mb-1">"Scanni Boshlash" bosing</li>
+                </ol>
+                <h6 class="text-danger mb-2">⚠️ Ogohlantirish:</h6>
+                <p class="text-muted mb-2">Faqat o'zingizning serverlaringizni yoki ruxsat berilgan tizimlarni test qiling!</p>
+                <h6 class="text-success mb-2">Lokal test:</h6>
+                <p class="text-muted">"Lokal Test" tugmasi bu serverni o'zi test qiladi.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Scan Progress -->
+<div class="row mb-4" id="progressSection" style="display:none;">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header"><i class="fas fa-spinner fa-spin"></i> Scan Jarayoni</div>
+            <div class="card-body">
+                <div class="d-flex align-items-center mb-3">
+                    <div class="spinner-cyber me-3"></div>
+                    <div class="flex-grow-1">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span id="progressText">Tekshirilmoqda...</span>
+                            <span id="progressPercent">0%</span>
+                        </div>
+                        <div class="progress-cyber">
+                            <div class="bar" id="progressBar" style="width:0%"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="terminal" id="scanLog" style="max-height:200px;overflow-y:auto;">
+                    <p class="info">[*] Scan boshlanmoqda...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Scan Results -->
+<div class="row mb-4" id="resultsSection" style="display:none;">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-flag-checkered"></i> Scan Natijalari</span>
+                <button class="btn btn-sm btn-primary" id="downloadReportBtn" style="display:none;">
+                    <i class="fas fa-file-pdf"></i> PDF Hisobot
+                </button>
+            </div>
+            <div class="card-body">
+                <!-- Summary -->
+                <div class="row mb-4" id="resultSummary">
+                    <div class="col-md-3 mb-2">
+                        <div class="card stat-card"><div class="stat-number text-info" id="totalTests">0</div><small class="text-muted">Jami Testlar</small></div>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <div class="card stat-card"><div class="stat-number text-danger" id="vulnsFound">0</div><small class="text-muted">Zaifliklar</small></div>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <div class="card stat-card"><div class="stat-number text-success" id="safeTests">0</div><small class="text-muted">Xavfsiz</small></div>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <div class="card stat-card"><div class="stat-number text-warning" id="riskLevel">-</div><small class="text-muted">Xavf Darajasi</small></div>
+                    </div>
+                </div>
+                <!-- Detailed Results -->
+                <div class="table-responsive">
+                    <table class="table table-dark table-hover">
+                        <thead><tr><th>#</th><th>Payload</th><th>Holat</th><th>Turi</th><th>Daraja</th><th>Tafsilot</th></tr></thead>
+                        <tbody id="resultsTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Scan History -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header"><i class="fas fa-history"></i> Scan Tarixi</div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-dark table-hover">
+                        <thead><tr><th>Vaqt</th><th>URL</th><th>Tur</th><th>Natija</th><th>Zaifliklar</th><th>Amal</th></tr></thead>
+                        <tbody id="historyTable"><tr><td colspan="6" class="text-center text-muted">Scan tarixi bo'sh</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let scanRunning = false;
+let scanResults = [];
+
+// Lokal test tugmasi
+document.getElementById('testLocalBtn').addEventListener('click', function() {
+    document.getElementById('targetUrl').value = window.location.origin + '/vulnerable/login';
+    document.getElementById('httpMethod').value = 'POST';
+    document.getElementById('params').value = 'username=test\npassword=test123';
+    document.getElementById('scanType').value = 'full';
+});
+
+// Scanner formasi
+document.getElementById('scannerForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    if (scanRunning) return;
+
+    const url = document.getElementById('targetUrl').value;
+    const scanType = document.getElementById('scanType').value;
+    const method = document.getElementById('httpMethod').value;
+    const params = document.getElementById('params').value;
+
+    startScan(url, scanType, method, params);
+});
+
+async function startScan(url, scanType, method, params) {
+    scanRunning = true;
+    scanResults = [];
+    
+    document.getElementById('startScanBtn').style.display = 'none';
+    document.getElementById('stopScanBtn').style.display = 'inline-block';
+    document.getElementById('progressSection').style.display = 'block';
+    document.getElementById('resultsSection').style.display = 'none';
+    document.getElementById('scanLog').innerHTML = '<p class="info">[*] Scan boshlanmoqda...</p>';
+    document.getElementById('progressBar').style.width = '0%';
+    document.getElementById('progressPercent').textContent = '0%';
+
+    try {
+        const response = await fetch('/scanner/api/scan', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ url, scan_type: scanType, method, params })
+        });
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (true) {
+            const {value, done} = await reader.read();
+            if (done) break;
+            
+            buffer += decoder.decode(value, {stream: true});
+            const lines = buffer.split('\n');
+            buffer = lines.pop();
+
+            for (const line of lines) {
+                if (line.startsWith('data: ')) {
+                    try {
+                        const data = JSON.parse(line.substring(6));
+                        handleScanEvent(data);
+                    } catch(e) {}
+                }
+            }
+        }
+    } catch (error) {
+        addLog('danger', `Xatolik: ${error.message}`);
+    }
+
+    scanRunning = false;
+    document.getElementById('startScanBtn').style.display = 'inline-block';
+    document.getElementById('stopScanBtn').style.display = 'none';
+    showResults();
+}
+
+function handleScanEvent(data) {
+    switch(data.type) {
+        case 'progress':
+            document.getElementById('progressBar').style.width = data.percent + '%';
+            document.getElementById('progressPercent').textContent = data.percent + '%';
+            document.getElementById('progressText').textContent = data.message;
+            addLog('info', data.message);
+            break;
+        case 'result':
+            scanResults.push(data);
+            if (data.vulnerable) {
+                addLog('danger', `⚠️ ZAIFLIK: ${data.payload.substring(0,40)} → ${data.attack_type}`);
+            } else {
+                addLog('success', `✓ Xavfsiz: ${data.payload.substring(0,40)}`);
+            }
+            break;
+        case 'complete':
+            addLog('warning', `[✓] Scan tugadi! Jami: ${data.total}, Zaifliklar: ${data.vulnerabilities}`);
+            break;
+        case 'error':
+            addLog('danger', `[!] Xatolik: ${data.message}`);
+            break;
+    }
+}
+
+function addLog(type, message) {
+    const log = document.getElementById('scanLog');
+    log.innerHTML += `<p class="${type}">${message}</p>`;
+    log.scrollTop = log.scrollHeight;
+}
+
+function showResults() {
+    document.getElementById('resultsSection').style.display = 'block';
+    
+    const total = scanResults.length;
+    const vulns = scanResults.filter(r => r.vulnerable).length;
+    const safe = total - vulns;
+    
+    document.getElementById('totalTests').textContent = total;
+    document.getElementById('vulnsFound').textContent = vulns;
+    document.getElementById('safeTests').textContent = safe;
+    
+    let risk = 'Xavfsiz';
+    if (vulns > 10) risk = 'KRITIK';
+    else if (vulns > 5) risk = 'YUQORI';
+    else if (vulns > 2) risk = 'O\'RTA';
+    else if (vulns > 0) risk = 'PAST';
+    document.getElementById('riskLevel').textContent = risk;
+    
+    const tbody = document.getElementById('resultsTable');
+    tbody.innerHTML = scanResults.map((r, i) => `
+        <tr>
+            <td>${i+1}</td>
+            <td><code class="${r.vulnerable ? 'text-danger' : ''}">${escapeHtml(r.payload.substring(0,50))}</code></td>
+            <td>${r.vulnerable ? '<span class="badge bg-danger">ZAIF</span>' : '<span class="badge bg-success">Xavfsiz</span>'}</td>
+            <td>${r.attack_type || '-'}</td>
+            <td>${r.severity ? `<span class="badge badge-${r.severity}">${r.severity.toUpperCase()}</span>` : '-'}</td>
+            <td><small>${r.details || '-'}</small></td>
+        </tr>
+    `).join('');
+
+    if (vulns > 0) {
+        document.getElementById('downloadReportBtn').style.display = 'inline-block';
+    }
+
+    // Tarixga qo'shish
+    loadHistory();
+}
+
+async function loadHistory() {
+    try {
+        const r = await fetch('/scanner/api/history');
+        const data = await r.json();
+        const tbody = document.getElementById('historyTable');
+        if (!data.history.length) { tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">Tarix bo\'sh</td></tr>'; return; }
+        tbody.innerHTML = data.history.map(h => `
+            <tr>
+                <td><small>${new Date(h.timestamp).toLocaleString()}</small></td>
+                <td><code>${h.url.substring(0,40)}</code></td>
+                <td>${h.scan_type}</td>
+                <td>${h.total_tests} test</td>
+                <td><span class="badge ${h.vulnerabilities > 0 ? 'bg-danger' : 'bg-success'}">${h.vulnerabilities} ta</span></td>
+                <td><button class="btn btn-sm btn-outline-cyan" onclick="downloadReport('${h.id}')"><i class="fas fa-download"></i></button></td>
+            </tr>
+        `).join('');
+    } catch(e) {}
+}
+
+// PDF Hisobot yuklab olish
+document.getElementById('downloadReportBtn').addEventListener('click', async function() {
+    try {
+        const response = await fetch('/scanner/api/report', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ results: scanResults, url: document.getElementById('targetUrl').value })
+        });
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'sql_injection_report.pdf';
+        a.click();
+    } catch(e) { alert('Hisobot yaratishda xatolik!'); }
+});
+
+function escapeHtml(text) { const d = document.createElement('div'); d.textContent = text; return d.innerHTML; }
+
+// Sahifa yuklanganda
+document.addEventListener('DOMContentLoaded', loadHistory);
+</script>
+{% endblock %}

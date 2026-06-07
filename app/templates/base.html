@@ -6,29 +6,251 @@
     <title>{% block title %}SQL Injection Shield{% endblock %}</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        body { background-color: #0a0e27; color: #e0e0e0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-        .navbar { background: linear-gradient(135deg, #1a1f4e 0%, #0d1033 100%); border-bottom: 2px solid #00d4ff; }
-        .navbar-brand { color: #00d4ff !important; font-weight: bold; font-size: 1.4rem; }
-        .nav-link { color: #b0b0b0 !important; transition: color 0.3s; }
-        .nav-link:hover, .nav-link.active { color: #00d4ff !important; }
-        .card { background: linear-gradient(145deg, #151937 0%, #0d1033 100%); border: 1px solid #1e2a5e; border-radius: 12px; }
-        .card-header { background: transparent; border-bottom: 1px solid #1e2a5e; color: #00d4ff; font-weight: 600; }
-        .btn-primary { background: linear-gradient(135deg, #0066ff, #00d4ff); border: none; }
-        .btn-danger { background: linear-gradient(135deg, #ff0055, #ff4444); border: none; }
-        .btn-success { background: linear-gradient(135deg, #00c853, #00e676); border: none; }
-        .stat-card { padding: 20px; border-radius: 12px; text-align: center; }
-        .stat-number { font-size: 2.5rem; font-weight: bold; }
-        .terminal { background-color: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 15px; font-family: 'Courier New', monospace; font-size: 0.85rem; }
-        .terminal .success { color: #00e676; }
-        .terminal .danger { color: #ff4444; }
-        .terminal .warning { color: #ffaa00; }
-        .terminal .info { color: #00d4ff; }
-        .footer { background: #0d1033; border-top: 1px solid #1e2a5e; padding: 20px 0; margin-top: 50px; }
-        .badge-critical { background-color: #ff0055; }
-        .badge-high { background-color: #ff6600; }
-        .badge-medium { background-color: #ffaa00; }
-        .badge-low { background-color: #00c853; }
+        :root {
+            --bg-primary: #050816;
+            --bg-secondary: #0c1229;
+            --bg-card: #111936;
+            --border-color: #1e2d5e;
+            --accent-cyan: #00d4ff;
+            --accent-blue: #0066ff;
+            --accent-green: #00e676;
+            --accent-red: #ff0055;
+            --accent-orange: #ff6600;
+            --accent-yellow: #ffaa00;
+            --text-primary: #f0f0f0;
+            --text-secondary: #8892b0;
+            --glow-cyan: 0 0 20px rgba(0, 212, 255, 0.3);
+            --glow-green: 0 0 20px rgba(0, 230, 118, 0.3);
+            --glow-red: 0 0 20px rgba(255, 0, 85, 0.3);
+        }
+        * { transition: all 0.2s ease; }
+        body {
+            background-color: var(--bg-primary);
+            background-image: 
+                radial-gradient(ellipse at 20% 50%, rgba(0, 212, 255, 0.03) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 20%, rgba(0, 102, 255, 0.03) 0%, transparent 50%),
+                radial-gradient(ellipse at 50% 80%, rgba(0, 230, 118, 0.02) 0%, transparent 50%);
+            color: var(--text-primary);
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+        }
+        /* Navbar */
+        .navbar {
+            background: rgba(12, 18, 41, 0.95);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(0, 212, 255, 0.2);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.4);
+            padding: 12px 0;
+        }
+        .navbar-brand {
+            color: var(--accent-cyan) !important;
+            font-weight: 700;
+            font-size: 1.3rem;
+            letter-spacing: -0.5px;
+        }
+        .navbar-brand i { animation: pulse-glow 2s ease-in-out infinite; }
+        @keyframes pulse-glow {
+            0%, 100% { text-shadow: 0 0 5px rgba(0,212,255,0.5); }
+            50% { text-shadow: 0 0 20px rgba(0,212,255,0.8), 0 0 40px rgba(0,212,255,0.3); }
+        }
+        .nav-link {
+            color: var(--text-secondary) !important;
+            font-weight: 500;
+            font-size: 0.9rem;
+            padding: 8px 16px !important;
+            border-radius: 8px;
+            margin: 0 2px;
+        }
+        .nav-link:hover, .nav-link.active {
+            color: var(--accent-cyan) !important;
+            background: rgba(0, 212, 255, 0.08);
+        }
+        /* Cards */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+        .card:hover {
+            border-color: rgba(0, 212, 255, 0.3);
+            box-shadow: 0 8px 40px rgba(0, 0, 0, 0.4), var(--glow-cyan);
+            transform: translateY(-2px);
+        }
+        .card-header {
+            background: rgba(0, 212, 255, 0.05);
+            border-bottom: 1px solid var(--border-color);
+            color: var(--accent-cyan);
+            font-weight: 600;
+            padding: 16px 20px;
+            font-size: 0.95rem;
+        }
+        .card-body { padding: 20px; }
+        /* Buttons */
+        .btn {
+            font-weight: 600;
+            border-radius: 10px;
+            padding: 10px 20px;
+            font-size: 0.9rem;
+            letter-spacing: 0.3px;
+            position: relative;
+            overflow: hidden;
+        }
+        .btn::after {
+            content: '';
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 0; height: 0;
+            background: rgba(255,255,255,0.1);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            transition: width 0.4s, height 0.4s;
+        }
+        .btn:hover::after { width: 300px; height: 300px; }
+        .btn-primary { background: linear-gradient(135deg, #0066ff, #00d4ff); border: none; box-shadow: 0 4px 15px rgba(0, 102, 255, 0.3); }
+        .btn-primary:hover { box-shadow: 0 6px 25px rgba(0, 102, 255, 0.5); transform: translateY(-1px); }
+        .btn-danger { background: linear-gradient(135deg, #ff0055, #ff4444); border: none; box-shadow: 0 4px 15px rgba(255, 0, 85, 0.3); }
+        .btn-danger:hover { box-shadow: 0 6px 25px rgba(255, 0, 85, 0.5); }
+        .btn-success { background: linear-gradient(135deg, #00c853, #00e676); border: none; box-shadow: 0 4px 15px rgba(0, 200, 83, 0.3); }
+        .btn-success:hover { box-shadow: 0 6px 25px rgba(0, 200, 83, 0.5); }
+        .btn-warning { background: linear-gradient(135deg, #ff6600, #ffaa00); border: none; color: #000; }
+        .btn-outline-cyan { border: 1px solid var(--accent-cyan); color: var(--accent-cyan); background: transparent; }
+        .btn-outline-cyan:hover { background: rgba(0, 212, 255, 0.1); color: var(--accent-cyan); border-color: var(--accent-cyan); }
+        /* Stat Cards */
+        .stat-card {
+            padding: 24px;
+            border-radius: 16px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: -50%; left: -50%;
+            width: 200%; height: 200%;
+            background: conic-gradient(from 0deg, transparent, rgba(0,212,255,0.03), transparent);
+            animation: rotate-bg 8s linear infinite;
+        }
+        @keyframes rotate-bg { to { transform: rotate(360deg); } }
+        .stat-number { font-size: 2.8rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; position: relative; }
+        /* Terminal */
+        .terminal {
+            background: #0d1117;
+            border: 1px solid #21262d;
+            border-radius: 12px;
+            padding: 16px 20px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.82rem;
+            line-height: 1.6;
+            position: relative;
+        }
+        .terminal::before {
+            content: '●  ●  ●';
+            display: block;
+            color: #30363d;
+            font-size: 0.7rem;
+            margin-bottom: 10px;
+            letter-spacing: 3px;
+        }
+        .terminal .success { color: var(--accent-green); }
+        .terminal .danger { color: var(--accent-red); }
+        .terminal .warning { color: var(--accent-yellow); }
+        .terminal .info { color: var(--accent-cyan); }
+        /* Tables */
+        .table-dark { background: transparent; --bs-table-bg: transparent; }
+        .table-dark thead th { background: rgba(0, 212, 255, 0.05); border-color: var(--border-color); color: var(--accent-cyan); font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; }
+        .table-dark td { border-color: rgba(30, 45, 94, 0.5); vertical-align: middle; font-size: 0.88rem; }
+        .table-hover tbody tr:hover { background: rgba(0, 212, 255, 0.03); }
+        /* Badges */
+        .badge { font-weight: 600; padding: 5px 10px; border-radius: 6px; font-size: 0.75rem; letter-spacing: 0.3px; }
+        .badge-critical { background: linear-gradient(135deg, #ff0055, #ff3366); }
+        .badge-high { background: linear-gradient(135deg, #ff6600, #ff8833); }
+        .badge-medium { background: linear-gradient(135deg, #ffaa00, #ffcc33); color: #000; }
+        .badge-low { background: linear-gradient(135deg, #00c853, #00e676); color: #000; }
+        /* Alerts */
+        .alert { border-radius: 12px; border: none; backdrop-filter: blur(10px); }
+        .alert-success { background: rgba(0, 200, 83, 0.1); border-left: 4px solid var(--accent-green); color: var(--accent-green); }
+        .alert-danger { background: rgba(255, 0, 85, 0.1); border-left: 4px solid var(--accent-red); color: var(--accent-red); }
+        .alert-warning { background: rgba(255, 170, 0, 0.1); border-left: 4px solid var(--accent-yellow); color: var(--accent-yellow); }
+        .alert-info { background: rgba(0, 212, 255, 0.1); border-left: 4px solid var(--accent-cyan); color: var(--accent-cyan); }
+        /* Form Controls */
+        .form-control, .form-select {
+            background: rgba(13, 17, 23, 0.8);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            border-radius: 10px;
+            padding: 12px 16px;
+            font-size: 0.9rem;
+        }
+        .form-control:focus, .form-select:focus {
+            background: rgba(13, 17, 23, 0.95);
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 0 3px rgba(0, 212, 255, 0.1);
+            color: var(--text-primary);
+        }
+        .form-control::placeholder { color: var(--text-secondary); opacity: 0.7; }
+        .form-label { color: var(--text-secondary); font-weight: 500; font-size: 0.85rem; margin-bottom: 6px; }
+        /* Footer */
+        .footer {
+            background: rgba(12, 18, 41, 0.8);
+            border-top: 1px solid var(--border-color);
+            padding: 24px 0;
+            margin-top: 60px;
+        }
+        /* Animations */
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-in { animation: fadeInUp 0.5s ease forwards; }
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-primary); }
+        ::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--accent-cyan); }
+        /* Loading spinner */
+        .spinner-cyber {
+            width: 40px; height: 40px;
+            border: 3px solid var(--border-color);
+            border-top-color: var(--accent-cyan);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        /* Progress bar */
+        .progress-cyber {
+            height: 6px;
+            background: var(--bg-secondary);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        .progress-cyber .bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-blue));
+            border-radius: 3px;
+            transition: width 0.5s ease;
+        }
+        /* Pulse dot */
+        .pulse-dot {
+            width: 8px; height: 8px;
+            background: var(--accent-green);
+            border-radius: 50%;
+            display: inline-block;
+            animation: pulse-dot 1.5s ease-in-out infinite;
+        }
+        @keyframes pulse-dot {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(0, 230, 118, 0.6); }
+            50% { box-shadow: 0 0 0 6px rgba(0, 230, 118, 0); }
+        }
+        /* Code tag */
+        code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.82rem;
+            background: rgba(0, 212, 255, 0.08);
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
     </style>
     {% block extra_css %}{% endblock %}
 </head>
@@ -42,16 +264,19 @@
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav me-auto">
                     <li class="nav-item"><a class="nav-link" href="/dashboard/"><i class="fas fa-chart-line"></i> Dashboard</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/scanner/"><i class="fas fa-crosshairs"></i> Scanner</a></li>
                     <li class="nav-item"><a class="nav-link" href="/vulnerable/"><i class="fas fa-unlock"></i> Zaif Tizim</a></li>
                     <li class="nav-item"><a class="nav-link" href="/secure/"><i class="fas fa-lock"></i> Himoyalangan</a></li>
                 </ul>
-                <span class="navbar-text"><span class="badge bg-success"><i class="fas fa-circle"></i> WAF Active</span></span>
+                <span class="navbar-text">
+                    <span class="badge bg-success" style="font-size:0.75rem;"><span class="pulse-dot me-1"></span> WAF Active</span>
+                </span>
             </div>
         </div>
     </nav>
-    <div class="container-fluid mt-4">{% block content %}{% endblock %}</div>
+    <div class="container-fluid mt-4 px-4">{% block content %}{% endblock %}</div>
     <div class="footer text-center">
-        <p class="mb-0 text-muted"><i class="fas fa-graduation-cap"></i> Diplom Ishi - Ma'lumotlar Bazasini Hujumlardan Himoyalash</p>
+        <p class="mb-0 text-muted" style="font-size:0.85rem;"><i class="fas fa-graduation-cap"></i> Diplom Ishi - Ma'lumotlar Bazasini Hujumlardan Himoyalash | 2024</p>
     </div>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>

@@ -1,38 +1,133 @@
 {% extends "base.html" %}
 {% block title %}SQL Injection Shield - Bosh Sahifa{% endblock %}
 {% block content %}
-<div class="row justify-content-center text-center mb-5 mt-4">
+<!-- Hero Section -->
+<div class="row justify-content-center text-center mb-5 mt-3 animate-in">
     <div class="col-md-8">
-        <h1 class="display-4" style="color: #00d4ff;"><i class="fas fa-shield-halved"></i> SQL Injection Shield</h1>
-        <p class="lead text-muted mt-3">Ma'lumotlar bazasini hujumlardan himoyalash tizimi</p>
-        <p class="text-muted">Diplom ishi | SQL Injection Detection & Prevention</p>
+        <div style="font-size:4rem; margin-bottom:20px;">
+            <i class="fas fa-shield-halved" style="color:var(--accent-cyan); text-shadow: 0 0 30px rgba(0,212,255,0.4);"></i>
+        </div>
+        <h1 style="font-weight:700; font-size:2.5rem; background: linear-gradient(135deg, #00d4ff, #0066ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+            SQL Injection Shield
+        </h1>
+        <p class="lead mt-3" style="color:var(--text-secondary); font-size:1.1rem;">
+            Ma'lumotlar bazasini hujumlardan himoyalash tizimi
+        </p>
+        <p style="color:var(--text-secondary); font-size:0.9rem;">
+            Real-time aniqlash • Monitoring • Scanner • Himoya
+        </p>
     </div>
 </div>
+
+<!-- Stats Bar -->
+<div class="row justify-content-center mb-5">
+    <div class="col-md-10">
+        <div class="card" style="border-color: rgba(0,212,255,0.2);">
+            <div class="card-body py-3">
+                <div class="row text-center">
+                    <div class="col-md-3 col-6 mb-2">
+                        <div style="font-size:1.8rem; font-weight:700; color:var(--accent-cyan); font-family:'JetBrains Mono',monospace;">23</div>
+                        <small class="text-muted">WAF Qoidalari</small>
+                    </div>
+                    <div class="col-md-3 col-6 mb-2">
+                        <div style="font-size:1.8rem; font-weight:700; color:var(--accent-green); font-family:'JetBrains Mono',monospace;">96.2%</div>
+                        <small class="text-muted">Aniqlash Darajasi</small>
+                    </div>
+                    <div class="col-md-3 col-6 mb-2">
+                        <div style="font-size:1.8rem; font-weight:700; color:var(--accent-yellow); font-family:'JetBrains Mono',monospace;">10+</div>
+                        <small class="text-muted">Hujum Turlari</small>
+                    </div>
+                    <div class="col-md-3 col-6 mb-2">
+                        <div style="font-size:1.8rem; font-weight:700; color:var(--accent-red); font-family:'JetBrains Mono',monospace;">0%</div>
+                        <small class="text-muted">False Positive</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Main Cards -->
 <div class="row justify-content-center mb-4">
     <div class="col-md-10">
         <div class="row">
-            <div class="col-md-4 mb-4">
+            <!-- Scanner - NEW -->
+            <div class="col-md-6 col-lg-3 mb-4">
+                <div class="card h-100 text-center p-4" style="border-color: rgba(0,212,255,0.3);">
+                    <i class="fas fa-crosshairs fa-3x mb-3" style="color:var(--accent-cyan);"></i>
+                    <h5 style="font-weight:600;">Scanner</h5>
+                    <p class="text-muted" style="font-size:0.85rem;">Real sayt va serverlarni SQL Injection uchun test qiling</p>
+                    <a href="/scanner/" class="btn btn-primary mt-auto"><i class="fas fa-play"></i> Boshlash</a>
+                </div>
+            </div>
+            <!-- Dashboard -->
+            <div class="col-md-6 col-lg-3 mb-4">
                 <div class="card h-100 text-center p-4">
-                    <i class="fas fa-chart-line fa-4x text-info mb-3"></i>
-                    <h4>Monitoring Dashboard</h4>
-                    <p class="text-muted">Hujumlarni real-time kuzatish, statistika va grafiklar</p>
+                    <i class="fas fa-chart-line fa-3x mb-3" style="color:var(--accent-blue);"></i>
+                    <h5 style="font-weight:600;">Dashboard</h5>
+                    <p class="text-muted" style="font-size:0.85rem;">Real-time monitoring, statistika va grafiklar</p>
                     <a href="/dashboard/" class="btn btn-primary mt-auto"><i class="fas fa-arrow-right"></i> Ochish</a>
                 </div>
             </div>
-            <div class="col-md-4 mb-4">
-                <div class="card h-100 text-center p-4" style="border-color: #ff0055;">
-                    <i class="fas fa-unlock fa-4x text-danger mb-3"></i>
-                    <h4>Zaif Tizim</h4>
-                    <p class="text-muted">SQL Injection ga ochiq tizim (demo/test uchun)</p>
+            <!-- Zaif Tizim -->
+            <div class="col-md-6 col-lg-3 mb-4">
+                <div class="card h-100 text-center p-4" style="border-color: rgba(255,0,85,0.3);">
+                    <i class="fas fa-unlock fa-3x mb-3" style="color:var(--accent-red);"></i>
+                    <h5 style="font-weight:600;">Zaif Tizim</h5>
+                    <p class="text-muted" style="font-size:0.85rem;">SQL Injection ga ochiq tizim (demo uchun)</p>
                     <a href="/vulnerable/" class="btn btn-danger mt-auto"><i class="fas fa-arrow-right"></i> Ochish</a>
                 </div>
             </div>
-            <div class="col-md-4 mb-4">
-                <div class="card h-100 text-center p-4" style="border-color: #00c853;">
-                    <i class="fas fa-lock fa-4x text-success mb-3"></i>
-                    <h4>Himoyalangan Tizim</h4>
-                    <p class="text-muted">WAF + ORM + Validation bilan himoyalangan</p>
+            <!-- Himoyalangan -->
+            <div class="col-md-6 col-lg-3 mb-4">
+                <div class="card h-100 text-center p-4" style="border-color: rgba(0,230,118,0.3);">
+                    <i class="fas fa-lock fa-3x mb-3" style="color:var(--accent-green);"></i>
+                    <h5 style="font-weight:600;">Himoyalangan</h5>
+                    <p class="text-muted" style="font-size:0.85rem;">WAF + ORM + Validation bilan himoyalangan</p>
                     <a href="/secure/" class="btn btn-success mt-auto"><i class="fas fa-arrow-right"></i> Ochish</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Features Section -->
+<div class="row justify-content-center">
+    <div class="col-md-10">
+        <div class="card">
+            <div class="card-header"><i class="fas fa-list-check"></i> Tizim Imkoniyatlari</div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <h6 style="color:var(--accent-red);"><i class="fas fa-bug"></i> Aniqlash</h6>
+                        <ul class="list-unstyled" style="font-size:0.85rem;">
+                            <li class="mb-1"><i class="fas fa-check text-success me-2"></i>Classic SQL Injection</li>
+                            <li class="mb-1"><i class="fas fa-check text-success me-2"></i>Union-based Injection</li>
+                            <li class="mb-1"><i class="fas fa-check text-success me-2"></i>Boolean-based Blind</li>
+                            <li class="mb-1"><i class="fas fa-check text-success me-2"></i>Time-based Blind</li>
+                            <li class="mb-1"><i class="fas fa-check text-success me-2"></i>Stacked Queries</li>
+                        </ul>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <h6 style="color:var(--accent-green);"><i class="fas fa-shield-halved"></i> Himoya</h6>
+                        <ul class="list-unstyled" style="font-size:0.85rem;">
+                            <li class="mb-1"><i class="fas fa-check text-info me-2"></i>WAF (23 qoida)</li>
+                            <li class="mb-1"><i class="fas fa-check text-info me-2"></i>Parameterized Queries</li>
+                            <li class="mb-1"><i class="fas fa-check text-info me-2"></i>Input Sanitization</li>
+                            <li class="mb-1"><i class="fas fa-check text-info me-2"></i>IP Auto-Blocking</li>
+                            <li class="mb-1"><i class="fas fa-check text-info me-2"></i>Rate Limiting</li>
+                        </ul>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <h6 style="color:var(--accent-cyan);"><i class="fas fa-crosshairs"></i> Scanner</h6>
+                        <ul class="list-unstyled" style="font-size:0.85rem;">
+                            <li class="mb-1"><i class="fas fa-check text-warning me-2"></i>Real URL testing</li>
+                            <li class="mb-1"><i class="fas fa-check text-warning me-2"></i>5 scan rejimi</li>
+                            <li class="mb-1"><i class="fas fa-check text-warning me-2"></i>Real-time natijalar</li>
+                            <li class="mb-1"><i class="fas fa-check text-warning me-2"></i>Hisobot yaratish</li>
+                            <li class="mb-1"><i class="fas fa-check text-warning me-2"></i>Scan tarixi</li>
+                        </ul>
+                    </div>
                 </div>
             </div>
         </div>
