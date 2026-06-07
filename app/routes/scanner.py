@@ -8,16 +8,30 @@ from models.database import db, AttackLog
 from waf.engine import WAFEngine
 from datetime import datetime
 import requests as http_requests
+from urllib.parse import urlparse, urlencode, parse_qs
 import json
 import time
 import uuid
-import io
+import urllib3
+
+# SSL ogohlantirish o'chirish (test uchun)
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 scanner_bp = Blueprint('scanner', __name__)
 waf = WAFEngine()
 
 # Scan tarixi (xotirada)
 scan_history = []
+
+# Real brauzer kabi User-Agent va headerlar
+DEFAULT_HEADERS = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+    'Accept-Language': 'en-US,en;q=0.5',
+    'Accept-Encoding': 'gzip, deflate',
+    'Connection': 'keep-alive',
+    'Upgrade-Insecure-Requests': '1',
+}
 
 # ============================================================
 # HUJUM PAYLOAD'LARI
@@ -115,6 +129,7 @@ def detect_vulnerability(response, payload, original_response=None, start_time=N
     2. Response vaqtini tahlil qilish (time-based)
     3. Response farqini tahlil qilish (boolean-based)
     4. Status code farqini tekshirish
+    5. Redirect va boshqa anomaliyalar
     """
     indicators = {
         'vulnerable': False,
@@ -125,53 +140,152 @@ def detect_vulnerability(response, payload, original_response=None, start_time=N
     response_text = response.text.lower() if response.text else ''
     elapsed = response.elapsed.total_seconds()
 
-    # 1. SQL Error messages
+    # 1. SQL Error messages (kengaytirilgan)
     sql_errors = [
+        # MySQL
         'sql syntax', 'mysql_fetch', 'you have an error in your sql',
-        'warning: mysql', 'unclosed quotation mark', 'microsoft ole db',
-        'odbc sql server driver', 'sqlstate', 'pg_query', 'pg_exec',
-        'sqlite3.operationalerror', 'oracle error', 'ora-', 'db2 sql error',
-        'syntax error at or near', 'unterminated string', 'sql command not properly ended',
-        'invalid query', 'mysql_num_rows', 'mysql_result', 'supplied argument is not a valid mysql',
+        'warning: mysql', 'mysql_num_rows', 'mysql_result',
+        'supplied argument is not a valid mysql',
+        # MSSQL
+        'unclosed quotation mark', 'microsoft ole db',
+        'odbc sql server driver', 'mssql_query',
+        'microsoft sql native client error',
+        # PostgreSQL
+        'pg_query', 'pg_exec', 'syntax error at or near',
+        'unterminated string', 'invalid input syntax',
+        # SQLite
+        'sqlite3.operationalerror', 'sqlite_error',
+        'unable to prepare statement', 'near "',
+        'unrecognized token',
+        # Oracle
+        'oracle error', 'ora-', 'quoted string not properly terminated',
+        'sql command not properly ended',
+        # Generic
+        'sqlstate', 'db2 sql error', 'invalid query',
         'operationalerror', 'programmingerror', 'integrityerror',
+        'database error', 'sql error', 'syntax error',
+        'fatal error', 'server error in',
+        'warning:', 'mysql_connect',
+        # Framework errors
+        'django.db.utils', 'sqlalchemy.exc',
+        'activerecord::statementinvalid',
+        'pdo::__construct', 'pdoexception',
+        'jdbc.sqlerror', 'hibernateexception',
     ]
 
     for error in sql_errors:
         if error in response_text:
             indicators['vulnerable'] = True
-            indicators['details'] = f"SQL xatolik xabari aniqlandi: '{error}'"
-            indicators['evidence'].append(f"Error pattern: {error}")
-            break
+            indicators['details'] = f"SQL xatolik xabari: '{error}'"
+            indicators['evidence'].append(f"Error: {error}")
+            return indicators
 
-    # 2. Time-based detection
-    if 'sleep' in payload.lower() or 'waitfor' in payload.lower() or 'benchmark' in payload.lower():
-        if elapsed >= 2.5:
+    # 2. Time-based detection (kengaytirilgan)
+    time_keywords = ['sleep', 'waitfor', 'benchmark', 'pg_sleep', 'delay']
+    is_time_payload = any(kw in payload.lower() for kw in time_keywords)
+    
+    if is_time_payload:
+        # Original response vaqtini hisobga olish
+        base_time = 0
+        if original_response:
+            base_time = original_response.elapsed.total_seconds()
+        
+        # Agar javob kutilgan vaqtdan 2+ sekund ko'p kechiksa
+        time_diff = elapsed - base_time
+        if time_diff >= 2.0:
             indicators['vulnerable'] = True
-            indicators['details'] = f"Time-based: javob {elapsed:.1f}s (kutilgan >= 3s)"
-            indicators['evidence'].append(f"Response time: {elapsed:.1f}s")
+            indicators['details'] = f"Time-based: +{time_diff:.1f}s kechikish (base: {base_time:.1f}s)"
+            indicators['evidence'].append(f"Time diff: {time_diff:.1f}s")
+            return indicators
 
-    # 3. Authentication bypass detection
-    if original_response and response.status_code == 200:
-        if ('success' in response_text or 'welcome' in response_text or 
-            'xush kelibsiz' in response_text or 'dashboard' in response_text):
-            if 'error' in original_response.text.lower() or 'noto' in original_response.text.lower():
-                indicators['vulnerable'] = True
-                indicators['details'] = "Authentication bypass: login muvaffaqiyatli"
-                indicators['evidence'].append("Login success with injection payload")
-
-    # 4. Content length farqi (boolean-based)
+    # 3. Authentication bypass detection (kengaytirilgan)
     if original_response:
-        len_diff = abs(len(response.text) - len(original_response.text))
-        if len_diff > 200 and "union" in payload.lower():
-            indicators['vulnerable'] = True
-            indicators['details'] = f"Content length farqi: {len_diff} bytes (UNION natijasi)"
-            indicators['evidence'].append(f"Content diff: {len_diff} bytes")
+        orig_text = original_response.text.lower() if original_response.text else ''
+        
+        # Login muvaffaqiyatli bo'lganini ko'rsatadigan so'zlar
+        success_indicators = [
+            'success', 'welcome', 'dashboard', 'profile', 'account',
+            'xush kelibsiz', 'logout', 'sign out', 'chiqish',
+            'my account', 'cabinet', 'panel', 'home page'
+        ]
+        # Login muvaffaqiyatsiz bo'lganini ko'rsatadigan so'zlar
+        failure_indicators = [
+            'error', 'invalid', 'incorrect', 'failed', 'wrong',
+            'noto\'g\'ri', 'xato', 'denied', 'unauthorized'
+        ]
 
-    # 5. Status code anomaly
+        orig_is_failure = any(f in orig_text for f in failure_indicators)
+        curr_is_success = any(s in response_text for s in success_indicators)
+        
+        if orig_is_failure and curr_is_success:
+            indicators['vulnerable'] = True
+            indicators['details'] = "Auth bypass: hujum bilan login muvaffaqiyatli"
+            indicators['evidence'].append("Login bypassed")
+            return indicators
+
+        # Redirect farqi (login muvaffaqiyatli bo'lganda boshqa sahifaga yo'naltirish)
+        if (original_response.status_code == response.status_code == 302 or
+            original_response.status_code == response.status_code == 301):
+            orig_location = original_response.headers.get('Location', '')
+            curr_location = response.headers.get('Location', '')
+            if orig_location != curr_location and curr_location:
+                if any(s in curr_location.lower() for s in ['dashboard', 'home', 'panel', 'profile', 'cabinet']):
+                    indicators['vulnerable'] = True
+                    indicators['details'] = f"Auth bypass: redirect to {curr_location}"
+                    return indicators
+
+    # 4. Content length / body farqi (boolean-based, kengaytirilgan)
+    if original_response:
+        orig_len = len(original_response.text) if original_response.text else 0
+        curr_len = len(response.text) if response.text else 0
+        len_diff = abs(curr_len - orig_len)
+        
+        # UNION hujumida ko'p ma'lumot qaytadi
+        if "union" in payload.lower() and len_diff > 100:
+            indicators['vulnerable'] = True
+            indicators['details'] = f"UNION natijasi: +{len_diff} bytes qo'shimcha ma'lumot"
+            indicators['evidence'].append(f"Content diff: {len_diff} bytes")
+            return indicators
+        
+        # Boolean-based: true va false shartlar farqi
+        if "and 1=1" in payload.lower() or "or 1=1" in payload.lower():
+            # True shart — original bilan bir xil yoki ko'proq
+            pass  # keyingi AND 1=2 bilan solishtiriladi
+        
+        if "and 1=2" in payload.lower():
+            # False shart — original dan farqli bo'lishi kerak
+            if len_diff > 50:
+                indicators['vulnerable'] = True
+                indicators['details'] = f"Boolean blind: true/false farqi {len_diff} bytes"
+                return indicators
+
+    # 5. Status code anomaliyalar
     if response.status_code == 500:
         indicators['vulnerable'] = True
-        indicators['details'] = "Server 500 xatolik qaytardi (SQL error)"
-        indicators['evidence'].append(f"HTTP {response.status_code}")
+        indicators['details'] = f"HTTP 500 Internal Server Error (SQL xatolik)"
+        indicators['evidence'].append("HTTP 500")
+        return indicators
+
+    # Status code farqi
+    if original_response:
+        if original_response.status_code != response.status_code:
+            # 200 → 302 (redirect) yoki 403 → 200 farqi
+            if response.status_code == 200 and original_response.status_code in [401, 403]:
+                indicators['vulnerable'] = True
+                indicators['details'] = f"Status code bypass: {original_response.status_code} → {response.status_code}"
+                return indicators
+
+    # 6. Response body'da ma'lumotlar bazasi info bor-yo'qligini tekshirish
+    db_info_patterns = [
+        'information_schema', 'mysql.user', 'pg_catalog',
+        'sqlite_master', 'sys.objects', 'dba_tables',
+        'root@localhost', 'admin@localhost',
+    ]
+    for pattern in db_info_patterns:
+        if pattern in response_text and (not original_response or pattern not in original_response.text.lower()):
+            indicators['vulnerable'] = True
+            indicators['details'] = f"DB info leakage: '{pattern}' topildi"
+            return indicators
 
     return indicators
 
@@ -203,76 +317,90 @@ def run_scan():
         results = []
         total = len(payloads)
 
-        # Original response olish (taqqoslash uchun)
+        # Session yaratish (cookie va redirect boshqaruvi)
+        session = http_requests.Session()
+        session.headers.update(DEFAULT_HEADERS)
+        session.verify = False  # SSL tekshirishni o'chirish (test uchun)
+        session.max_redirects = 5
+
+        # Avval sahifaga GET so'rov — cookie va CSRF token olish
+        try:
+            init_resp = session.get(target_url, timeout=10, allow_redirects=True)
+            yield f"data: {json.dumps({'type': 'progress', 'percent': 0, 'message': f'Target: {target_url} (HTTP {init_resp.status_code})'})}\n\n"
+        except Exception as e:
+            yield f"data: {json.dumps({'type': 'error', 'message': f'Ulanish xatosi: {str(e)[:80]}'})}\n\n"
+            yield f"data: {json.dumps({'type': 'complete', 'total': 0, 'vulnerabilities': 0})}\n\n"
+            return
+
+        # Original response olish (taqqoslash uchun baseline)
         original_response = None
         try:
             if method == 'POST':
-                original_response = http_requests.post(target_url, data=params, timeout=10, allow_redirects=False)
+                original_response = session.post(target_url, data=params, timeout=10, allow_redirects=True)
             else:
-                original_response = http_requests.get(target_url, params=params, timeout=10, allow_redirects=False)
-        except Exception:
-            pass
-
-        yield f"data: {json.dumps({'type': 'progress', 'percent': 0, 'message': f'Target: {target_url}'})}\n\n"
+                original_response = session.get(target_url, params=params, timeout=10, allow_redirects=True)
+            yield f"data: {json.dumps({'type': 'progress', 'percent': 2, 'message': f'Baseline: {len(original_response.text)} bytes, {original_response.elapsed.total_seconds():.2f}s'})}\n\n"
+        except Exception as e:
+            yield f"data: {json.dumps({'type': 'progress', 'percent': 2, 'message': f'Baseline olishda xato: {str(e)[:50]}'})}\n\n"
 
         for i, (payload, attack_type, severity) in enumerate(payloads):
-            if not scanRunning_check():
-                break
-
             percent = int(((i + 1) / total) * 100)
-            yield f"data: {json.dumps({'type': 'progress', 'percent': percent, 'message': f'[{i+1}/{total}] Testing: {payload[:30]}...'})}\n\n"
+            yield f"data: {json.dumps({'type': 'progress', 'percent': percent, 'message': f'[{i+1}/{total}] {attack_type}: {payload[:35]}...'})}\n\n"
 
-            # Payload ni parametrlarga qo'shish
+            # Payload ni har bir parametrga alohida qo'yib ko'rish
             test_params = params.copy()
             if test_params:
                 first_key = list(test_params.keys())[0]
                 test_params[first_key] = payload
             else:
-                test_params = {'input': payload}
+                test_params = {'q': payload, 'search': payload, 'id': payload}
 
             result = {
                 'payload': payload,
                 'attack_type': attack_type,
                 'severity': severity,
                 'vulnerable': False,
-                'details': 'Xavfsiz - hujum o\'tmadi',
+                'details': 'Xavfsiz',
                 'response_code': 0,
                 'response_time': 0,
             }
 
             try:
-                start_time = time.time()
                 if method == 'POST':
-                    resp = http_requests.post(target_url, data=test_params, timeout=15, allow_redirects=False)
+                    resp = session.post(target_url, data=test_params, timeout=12, allow_redirects=True)
                 else:
-                    resp = http_requests.get(target_url, params=test_params, timeout=15, allow_redirects=False)
+                    resp = session.get(target_url, params=test_params, timeout=12, allow_redirects=True)
 
-                elapsed = time.time() - start_time
                 result['response_code'] = resp.status_code
-                result['response_time'] = round(elapsed, 2)
+                result['response_time'] = round(resp.elapsed.total_seconds(), 2)
 
                 # Zaiflikni aniqlash
-                vuln_check = detect_vulnerability(resp, payload, original_response, start_time)
+                vuln_check = detect_vulnerability(resp, payload, original_response)
                 if vuln_check['vulnerable']:
                     result['vulnerable'] = True
                     result['details'] = vuln_check['details']
 
             except http_requests.exceptions.Timeout:
-                # Timeout - time-based injection belgisi bo'lishi mumkin
-                if 'sleep' in payload.lower() or 'waitfor' in payload.lower():
+                result['response_time'] = 12
+                # Timeout — time-based payload bo'lsa, zaiflik belgisi
+                time_keywords = ['sleep', 'waitfor', 'benchmark', 'pg_sleep', 'delay']
+                if any(kw in payload.lower() for kw in time_keywords):
                     result['vulnerable'] = True
-                    result['details'] = 'Timeout - time-based injection belgisi'
-                    result['response_time'] = 15
+                    result['details'] = 'Timeout (12s) — time-based injection'
                 else:
-                    result['details'] = 'Request timeout'
+                    result['details'] = 'Request timeout (server sekin)'
+            except http_requests.exceptions.SSLError:
+                result['details'] = 'SSL xatolik'
             except http_requests.exceptions.ConnectionError:
-                result['details'] = 'Connection refused - server ishlamayapti'
+                result['details'] = 'Ulanish rad etildi'
             except Exception as e:
-                result['details'] = f'Xatolik: {str(e)[:50]}'
+                result['details'] = f'Xatolik: {str(e)[:60]}'
 
             results.append(result)
             yield f"data: {json.dumps({'type': 'result', **result})}\n\n"
-            time.sleep(0.3)  # Rate limiting
+            
+            # Real saytlar uchun rate limiting (juda tez yubormaslik)
+            time.sleep(0.5)
 
         # Yakuniy natija
         vulns = sum(1 for r in results if r['vulnerable'])
@@ -312,11 +440,6 @@ def run_scan():
         yield f"data: {json.dumps({'type': 'complete', 'total': len(results), 'vulnerabilities': vulns})}\n\n"
 
     return Response(generate(), mimetype='text/event-stream')
-
-
-def scanRunning_check():
-    """Scan to'xtatish tekshiruvi (kelajakda ishlatiladi)"""
-    return True
 
 
 @scanner_bp.route('/api/history')
