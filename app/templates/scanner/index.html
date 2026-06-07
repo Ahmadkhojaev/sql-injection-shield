@@ -330,18 +330,46 @@ async function loadHistory() {
 // PDF Hisobot yuklab olish
 document.getElementById('downloadReportBtn').addEventListener('click', async function() {
     try {
+        // Faqat kerakli ma'lumotlarni yuborish (type, percent kabi SSE kalitlarini olib tashlash)
+        const cleanResults = scanResults.map(r => ({
+            payload: r.payload || '',
+            attack_type: r.attack_type || '-',
+            severity: r.severity || 'low',
+            vulnerable: r.vulnerable || false,
+            details: r.details || '-',
+            response_code: r.response_code || 0,
+            response_time: r.response_time || 0
+        }));
+
         const response = await fetch('/scanner/api/report', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({ results: scanResults, url: document.getElementById('targetUrl').value })
+            body: JSON.stringify({ results: cleanResults, url: document.getElementById('targetUrl').value })
         });
+
+        if (!response.ok) {
+            const errorText = await response.text();
+            alert('Server xatolik: ' + errorText.substring(0, 200));
+            return;
+        }
+
         const blob = await response.blob();
+        if (blob.size === 0) {
+            alert('Hisobot bo\'sh! Avval scan qiling.');
+            return;
+        }
+
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
         a.download = 'sql_injection_report.pdf';
+        document.body.appendChild(a);
         a.click();
-    } catch(e) { alert('Hisobot yaratishda xatolik!'); }
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    } catch(e) {
+        alert('Hisobot yaratishda xatolik: ' + e.message);
+    }
 });
 
 function escapeHtml(text) { const d = document.createElement('div'); d.textContent = text; return d.innerHTML; }

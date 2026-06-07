@@ -336,174 +336,167 @@ def get_history():
 
 @scanner_bp.route('/api/report', methods=['POST'])
 def generate_report():
-    """PDF hisobot yaratish (fpdf2 yordamida)"""
-    from fpdf import FPDF
+    """PDF hisobot yaratish"""
+    try:
+        from fpdf import FPDF
+    except ImportError:
+        return jsonify({'error': 'fpdf2 o\'rnatilmagan! pip install fpdf2'}), 500
 
-    data = request.get_json()
-    results = data.get('results', [])
-    target_url = data.get('url', 'N/A')
-    total = len(results)
-    vulns = sum(1 for r in results if r.get('vulnerable'))
-    safe = total - vulns
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({'error': 'Ma\'lumot yo\'q'}), 400
 
-    # PDF yaratish
-    pdf = FPDF()
-    pdf.set_auto_page_break(auto=True, margin=15)
+        results = data.get('results', [])
+        target_url = data.get('url', 'N/A')
+        total = len(results)
+        vulns = sum(1 for r in results if r.get('vulnerable'))
+        safe = total - vulns
 
-    # === 1-sahifa: Muqova ===
-    pdf.add_page()
-    pdf.set_fill_color(15, 23, 42)
-    pdf.rect(0, 0, 210, 297, 'F')
+        # PDF yaratish
+        pdf = FPDF()
+        pdf.set_auto_page_break(auto=True, margin=15)
 
-    pdf.set_font('Helvetica', 'B', 28)
-    pdf.set_text_color(0, 180, 220)
-    pdf.ln(50)
-    pdf.cell(0, 15, 'SQL INJECTION', align='C', new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(0, 15, 'VULNERABILITY REPORT', align='C', new_x="LMARGIN", new_y="NEXT")
-
-    pdf.ln(10)
-    pdf.set_font('Helvetica', '', 14)
-    pdf.set_text_color(180, 180, 180)
-    pdf.cell(0, 8, 'SQL Injection Zaiflik Hisoboti', align='C', new_x="LMARGIN", new_y="NEXT")
-
-    pdf.ln(20)
-    pdf.set_font('Helvetica', '', 11)
-    pdf.set_text_color(140, 140, 140)
-    pdf.cell(0, 7, f'Target: {target_url}', align='C', new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(0, 7, f'Sana: {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}', align='C', new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(0, 7, 'Scanner: SQL Injection Shield v1.0', align='C', new_x="LMARGIN", new_y="NEXT")
-
-    pdf.ln(30)
-    pdf.set_draw_color(0, 180, 220)
-    pdf.line(30, pdf.get_y(), 180, pdf.get_y())
-
-    pdf.ln(15)
-    pdf.set_font('Helvetica', 'B', 16)
-    pdf.set_text_color(255, 255, 255)
-    pdf.cell(0, 10, 'XULOSA', align='C', new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(5)
-
-    # Xulosa raqamlari
-    pdf.set_font('Helvetica', 'B', 36)
-    col_w = 60
-    x_start = 15
-
-    pdf.set_x(x_start)
-    pdf.set_text_color(0, 180, 220)
-    pdf.cell(col_w, 20, str(total), align='C')
-    if vulns > 0:
-        pdf.set_text_color(255, 0, 85)
-    else:
-        pdf.set_text_color(0, 200, 100)
-    pdf.cell(col_w, 20, str(vulns), align='C')
-    pdf.set_text_color(0, 200, 100)
-    pdf.cell(col_w, 20, str(safe), align='C', new_x="LMARGIN", new_y="NEXT")
-
-    pdf.set_font('Helvetica', '', 10)
-    pdf.set_text_color(140, 140, 140)
-    pdf.set_x(x_start)
-    pdf.cell(col_w, 6, 'Jami Testlar', align='C')
-    pdf.cell(col_w, 6, 'Zaifliklar', align='C')
-    pdf.cell(col_w, 6, 'Xavfsiz', align='C', new_x="LMARGIN", new_y="NEXT")
-
-    # === 2-sahifa: Natijalar ===
-    pdf.add_page()
-    pdf.set_fill_color(15, 23, 42)
-    pdf.rect(0, 0, 210, 297, 'F')
-
-    pdf.set_font('Helvetica', 'B', 16)
-    pdf.set_text_color(0, 180, 220)
-    pdf.cell(0, 12, 'BATAFSIL NATIJALAR', align='L', new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(3)
-
-    # Jadval sarlavhasi
-    pdf.set_font('Helvetica', 'B', 9)
-    pdf.set_fill_color(20, 30, 60)
-    pdf.set_text_color(0, 180, 220)
-    pdf.cell(8, 8, '#', border=1, align='C', fill=True)
-    pdf.cell(55, 8, 'Payload', border=1, align='C', fill=True)
-    pdf.cell(15, 8, 'Holat', border=1, align='C', fill=True)
-    pdf.cell(45, 8, 'Hujum Turi', border=1, align='C', fill=True)
-    pdf.cell(18, 8, 'Daraja', border=1, align='C', fill=True)
-    pdf.cell(40, 8, 'Tafsilot', border=1, align='C', fill=True, new_x="LMARGIN", new_y="NEXT")
-
-    # Jadval satrlari
-    pdf.set_font('Helvetica', '', 8)
-    for i, r in enumerate(results):
-        if pdf.get_y() > 265:
-            pdf.add_page()
-            pdf.set_fill_color(15, 23, 42)
-            pdf.rect(0, 0, 210, 297, 'F')
-
-        if r.get('vulnerable'):
-            pdf.set_fill_color(40, 15, 20)
-            pdf.set_text_color(255, 100, 100)
-        else:
-            pdf.set_fill_color(15, 30, 20)
-            pdf.set_text_color(100, 220, 150)
-
-        payload_short = r.get('payload', '')[:28]
-        details_short = r.get('details', '-')[:22]
-        status = 'ZAIF' if r.get('vulnerable') else 'OK'
-        severity = r.get('severity', '-').upper()[:6]
-
-        pdf.cell(8, 7, str(i+1), border=1, align='C', fill=True)
-        pdf.cell(55, 7, payload_short, border=1, fill=True)
-        pdf.cell(15, 7, status, border=1, align='C', fill=True)
-        pdf.cell(45, 7, r.get('attack_type', '-')[:24], border=1, fill=True)
-        pdf.cell(18, 7, severity, border=1, align='C', fill=True)
-        pdf.cell(40, 7, details_short, border=1, fill=True, new_x="LMARGIN", new_y="NEXT")
-
-    # === Oxirgi sahifa: Tavsiyalar ===
-    pdf.add_page()
-    pdf.set_fill_color(15, 23, 42)
-    pdf.rect(0, 0, 210, 297, 'F')
-
-    pdf.set_font('Helvetica', 'B', 16)
-    pdf.set_text_color(0, 200, 100)
-    pdf.cell(0, 12, 'TAVSIYALAR', align='L', new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(5)
-
-    recommendations = [
-        ("Parameterized Queries", "Barcha SQL so'rovlarni parameterized (prepared statements) ga o'tkazing. SQLAlchemy ORM dan foydalaning."),
-        ("Input Validation", "Foydalanuvchi kiritgan barcha ma'lumotlarni tekshiring: uzunlik, tip, ruxsat berilgan belgilar."),
-        ("WAF o'rnatish", "Web Application Firewall o'rnating. SQL injection patternlarni real-time bloklang."),
-        ("Xatolik Xabarlari", "Production muhitida batafsil xatolik xabarlarini yashiring. Generic xabar ko'rsating."),
-        ("Least Privilege", "Ma'lumotlar bazasi foydalanuvchisiga minimal huquqlar bering. DROP, CREATE, ALTER huquqlarini olib tashlang."),
-        ("Audit va Monitoring", "Barcha SQL so'rovlarni loglang. Anomal xatti-harakatlarni avtomatik aniqlang."),
-        ("Muntazam Yangilash", "Dasturiy ta'minotni, kutubxonalarni va ma'lumotlar bazasi serverini doim yangilab turing."),
-    ]
-
-    pdf.set_font('Helvetica', '', 10)
-    for i, (title, desc) in enumerate(recommendations):
-        if pdf.get_y() > 260:
-            pdf.add_page()
-            pdf.set_fill_color(15, 23, 42)
-            pdf.rect(0, 0, 210, 297, 'F')
-
+        # 1-sahifa: Muqova
+        pdf.add_page()
+        pdf.set_fill_color(15, 23, 42)
+        pdf.rect(0, 0, 210, 297, 'F')
+        pdf.set_font('Helvetica', 'B', 28)
         pdf.set_text_color(0, 180, 220)
-        pdf.set_font('Helvetica', 'B', 11)
-        pdf.cell(0, 8, f'{i+1}. {title}', new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(50)
+        pdf.cell(0, 15, 'SQL INJECTION', align='C', new_x="LMARGIN", new_y="NEXT")
+        pdf.cell(0, 15, 'VULNERABILITY REPORT', align='C', new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(10)
+        pdf.set_font('Helvetica', '', 14)
         pdf.set_text_color(180, 180, 180)
-        pdf.set_font('Helvetica', '', 9)
-        pdf.multi_cell(0, 6, f'   {desc}')
+        pdf.cell(0, 8, 'SQL Injection Zaiflik Hisoboti', align='C', new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(20)
+        pdf.set_font('Helvetica', '', 11)
+        pdf.set_text_color(140, 140, 140)
+        pdf.cell(0, 7, f'Target: {target_url}', align='C', new_x="LMARGIN", new_y="NEXT")
+        pdf.cell(0, 7, f'Sana: {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}', align='C', new_x="LMARGIN", new_y="NEXT")
+        pdf.cell(0, 7, 'Scanner: SQL Injection Shield v1.0', align='C', new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(30)
+        pdf.set_draw_color(0, 180, 220)
+        pdf.line(30, pdf.get_y(), 180, pdf.get_y())
+        pdf.ln(15)
+        pdf.set_font('Helvetica', 'B', 16)
+        pdf.set_text_color(255, 255, 255)
+        pdf.cell(0, 10, 'XULOSA', align='C', new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(5)
+
+        # Xulosa raqamlari
+        pdf.set_font('Helvetica', 'B', 36)
+        col_w = 60
+        pdf.set_x(15)
+        pdf.set_text_color(0, 180, 220)
+        pdf.cell(col_w, 20, str(total), align='C')
+        pdf.set_text_color(255, 0, 85) if vulns > 0 else pdf.set_text_color(0, 200, 100)
+        pdf.cell(col_w, 20, str(vulns), align='C')
+        pdf.set_text_color(0, 200, 100)
+        pdf.cell(col_w, 20, str(safe), align='C', new_x="LMARGIN", new_y="NEXT")
+        pdf.set_font('Helvetica', '', 10)
+        pdf.set_text_color(140, 140, 140)
+        pdf.set_x(15)
+        pdf.cell(col_w, 6, 'Jami Testlar', align='C')
+        pdf.cell(col_w, 6, 'Zaifliklar', align='C')
+        pdf.cell(col_w, 6, 'Xavfsiz', align='C', new_x="LMARGIN", new_y="NEXT")
+
+        # 2-sahifa: Natijalar jadvali
+        pdf.add_page()
+        pdf.set_fill_color(15, 23, 42)
+        pdf.rect(0, 0, 210, 297, 'F')
+        pdf.set_font('Helvetica', 'B', 16)
+        pdf.set_text_color(0, 180, 220)
+        pdf.cell(0, 12, 'BATAFSIL NATIJALAR', align='L', new_x="LMARGIN", new_y="NEXT")
         pdf.ln(3)
 
-    # Footer
-    pdf.ln(15)
-    pdf.set_draw_color(0, 180, 220)
-    pdf.line(30, pdf.get_y(), 180, pdf.get_y())
-    pdf.ln(8)
-    pdf.set_font('Helvetica', '', 9)
-    pdf.set_text_color(100, 100, 100)
-    pdf.cell(0, 6, 'Generated by SQL Injection Shield', align='C', new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(0, 6, 'https://github.com/Ahmadkhojaev/sql-injection-shield', align='C', new_x="LMARGIN", new_y="NEXT")
+        # Jadval sarlavhasi
+        pdf.set_font('Helvetica', 'B', 9)
+        pdf.set_fill_color(20, 30, 60)
+        pdf.set_text_color(0, 180, 220)
+        pdf.cell(8, 8, '#', border=1, align='C', fill=True)
+        pdf.cell(55, 8, 'Payload', border=1, align='C', fill=True)
+        pdf.cell(15, 8, 'Holat', border=1, align='C', fill=True)
+        pdf.cell(45, 8, 'Hujum Turi', border=1, align='C', fill=True)
+        pdf.cell(18, 8, 'Daraja', border=1, align='C', fill=True)
+        pdf.cell(40, 8, 'Tafsilot', border=1, align='C', fill=True, new_x="LMARGIN", new_y="NEXT")
 
-    # PDF faylni qaytarish
-    pdf_output = pdf.output()
+        # Jadval satrlari
+        pdf.set_font('Helvetica', '', 8)
+        for i, r in enumerate(results):
+            if pdf.get_y() > 265:
+                pdf.add_page()
+                pdf.set_fill_color(15, 23, 42)
+                pdf.rect(0, 0, 210, 297, 'F')
 
-    return Response(
-        pdf_output,
-        mimetype='application/pdf',
-        headers={'Content-Disposition': 'attachment; filename=sql_injection_report.pdf'}
-    )
+            if r.get('vulnerable'):
+                pdf.set_fill_color(40, 15, 20)
+                pdf.set_text_color(255, 100, 100)
+            else:
+                pdf.set_fill_color(15, 30, 20)
+                pdf.set_text_color(100, 220, 150)
+
+            payload_short = str(r.get('payload', ''))[:28]
+            details_short = str(r.get('details', '-'))[:22]
+            status = 'ZAIF' if r.get('vulnerable') else 'OK'
+            severity = str(r.get('severity', '-')).upper()[:6]
+
+            pdf.cell(8, 7, str(i+1), border=1, align='C', fill=True)
+            pdf.cell(55, 7, payload_short, border=1, fill=True)
+            pdf.cell(15, 7, status, border=1, align='C', fill=True)
+            pdf.cell(45, 7, str(r.get('attack_type', '-'))[:24], border=1, fill=True)
+            pdf.cell(18, 7, severity, border=1, align='C', fill=True)
+            pdf.cell(40, 7, details_short, border=1, fill=True, new_x="LMARGIN", new_y="NEXT")
+
+        # 3-sahifa: Tavsiyalar
+        pdf.add_page()
+        pdf.set_fill_color(15, 23, 42)
+        pdf.rect(0, 0, 210, 297, 'F')
+        pdf.set_font('Helvetica', 'B', 16)
+        pdf.set_text_color(0, 200, 100)
+        pdf.cell(0, 12, 'TAVSIYALAR', align='L', new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(5)
+
+        recommendations = [
+            ("1. Parameterized Queries", "Barcha SQL so'rovlarni parameterized ga o'tkazing."),
+            ("2. Input Validation", "Kiritilgan ma'lumotlarni tekshiring."),
+            ("3. WAF o'rnatish", "Web Application Firewall o'rnating."),
+            ("4. Xatolik xabarlarini yashirish", "Production da SQL xatolarni ko'rsatmang."),
+            ("5. Least Privilege", "DB foydalanuvchiga minimal huquq bering."),
+            ("6. Monitoring", "Barcha so'rovlarni loglang."),
+            ("7. Yangilash", "Dasturiy ta'minotni doim yangilab turing."),
+        ]
+
+        for title, desc in recommendations:
+            pdf.set_text_color(0, 180, 220)
+            pdf.set_font('Helvetica', 'B', 11)
+            pdf.cell(0, 8, title, new_x="LMARGIN", new_y="NEXT")
+            pdf.set_text_color(180, 180, 180)
+            pdf.set_font('Helvetica', '', 9)
+            pdf.cell(0, 6, f'   {desc}', new_x="LMARGIN", new_y="NEXT")
+            pdf.ln(3)
+
+        # Footer
+        pdf.ln(10)
+        pdf.set_draw_color(0, 180, 220)
+        pdf.line(30, pdf.get_y(), 180, pdf.get_y())
+        pdf.ln(8)
+        pdf.set_font('Helvetica', '', 9)
+        pdf.set_text_color(100, 100, 100)
+        pdf.cell(0, 6, 'Generated by SQL Injection Shield', align='C', new_x="LMARGIN", new_y="NEXT")
+
+        # PDF qaytarish
+        pdf_output = pdf.output()
+
+        return Response(
+            bytes(pdf_output),
+            mimetype='application/pdf',
+            headers={
+                'Content-Disposition': 'attachment; filename=sql_injection_report.pdf',
+                'Content-Type': 'application/pdf'
+            }
+        )
+
+    except Exception as e:
+        return jsonify({'error': f'PDF yaratishda xatolik: {str(e)}'}), 500
