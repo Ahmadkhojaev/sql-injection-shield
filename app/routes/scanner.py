@@ -465,6 +465,25 @@ def generate_report():
     except ImportError:
         return jsonify({'error': 'fpdf2 o\'rnatilmagan! pip install fpdf2'}), 500
 
+    def safe_text(text):
+        """Unicode belgilarni ASCII ga almashtirish (Helvetica uchun)"""
+        if not text:
+            return ''
+        text = str(text)
+        replacements = {
+            '\u2014': '-', '\u2013': '-',
+            '\u2018': "'", '\u2019': "'",
+            '\u201c': '"', '\u201d': '"',
+            '\u2026': '...', '\u2022': '*',
+            '\u00a0': ' ', '\u200b': '',
+            '\u2028': ' ', '\u2029': ' ',
+            '\u00ab': '<<', '\u00bb': '>>',
+        }
+        for char, repl in replacements.items():
+            text = text.replace(char, repl)
+        text = text.encode('latin-1', errors='replace').decode('latin-1')
+        return text
+
     try:
         data = request.get_json()
         if not data:
@@ -496,8 +515,8 @@ def generate_report():
         pdf.ln(20)
         pdf.set_font('Helvetica', '', 11)
         pdf.set_text_color(140, 140, 140)
-        pdf.cell(0, 7, f'Target: {target_url}', align='C', new_x="LMARGIN", new_y="NEXT")
-        pdf.cell(0, 7, f'Sana: {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}', align='C', new_x="LMARGIN", new_y="NEXT")
+        pdf.cell(0, 7, safe_text(f'Target: {target_url}'), align='C', new_x="LMARGIN", new_y="NEXT")
+        pdf.cell(0, 7, safe_text(f'Sana: {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}'), align='C', new_x="LMARGIN", new_y="NEXT")
         pdf.cell(0, 7, 'Scanner: SQL Injection Shield v1.0', align='C', new_x="LMARGIN", new_y="NEXT")
         pdf.ln(30)
         pdf.set_draw_color(0, 180, 220)
@@ -560,15 +579,15 @@ def generate_report():
                 pdf.set_fill_color(15, 30, 20)
                 pdf.set_text_color(100, 220, 150)
 
-            payload_short = str(r.get('payload', ''))[:28]
-            details_short = str(r.get('details', '-'))[:22]
+            payload_short = safe_text(str(r.get('payload', ''))[:28])
+            details_short = safe_text(str(r.get('details', '-'))[:22])
             status = 'ZAIF' if r.get('vulnerable') else 'OK'
             severity = str(r.get('severity', '-')).upper()[:6]
 
             pdf.cell(8, 7, str(i+1), border=1, align='C', fill=True)
             pdf.cell(55, 7, payload_short, border=1, fill=True)
             pdf.cell(15, 7, status, border=1, align='C', fill=True)
-            pdf.cell(45, 7, str(r.get('attack_type', '-'))[:24], border=1, fill=True)
+            pdf.cell(45, 7, safe_text(str(r.get('attack_type', '-'))[:24]), border=1, fill=True)
             pdf.cell(18, 7, severity, border=1, align='C', fill=True)
             pdf.cell(40, 7, details_short, border=1, fill=True, new_x="LMARGIN", new_y="NEXT")
 
@@ -594,10 +613,10 @@ def generate_report():
         for title, desc in recommendations:
             pdf.set_text_color(0, 180, 220)
             pdf.set_font('Helvetica', 'B', 11)
-            pdf.cell(0, 8, title, new_x="LMARGIN", new_y="NEXT")
+            pdf.cell(0, 8, safe_text(title), new_x="LMARGIN", new_y="NEXT")
             pdf.set_text_color(180, 180, 180)
             pdf.set_font('Helvetica', '', 9)
-            pdf.cell(0, 6, f'   {desc}', new_x="LMARGIN", new_y="NEXT")
+            pdf.cell(0, 6, safe_text(f'   {desc}'), new_x="LMARGIN", new_y="NEXT")
             pdf.ln(3)
 
         # Footer
